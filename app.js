@@ -1,7 +1,6 @@
 /**
  * tomekkubica Analysis Board
  * Auto-loads games from Chess.com API + Stockfish NNUE (WASM)
- * Fully client-side – GitHub Pages ready.
  */
 
 (function () {
@@ -291,18 +290,51 @@
 
   function loadEngine() {
     setEngineStatus("Ładowanie Stockfish NNUE…", "");
-    const workerUrl = "https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-nnue-16-single.js";
-    try { engine = new Worker(workerUrl); }
-    catch (e) {
-      setEngineStatus("Błąd ładowania silnika – odśwież stronę", "");
-      return;
+    const candidates = [
+      "stockfish-worker.js",
+      "https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-nnue-16-single.js",
+      "https://unpkg.com/stockfish@16.0.0/src/stockfish-nnue-16-single.js"
+    ];
+    function tryNext(i) {
+      if (i >= candidates.length) {
+        setEngineStatus("Błąd ładowania silnika – odśwież stronę", "");
+        return;
+      }
+      const url = candidates[i];
+      try {
+        const w = new Worker(url);
+        let gotMsg = false;
+        const timer = setTimeout(function () {
+          if (!gotMsg && !engineReady) {
+            try { w.terminate(); } catch (e) {}
+            tryNext(i + 1);
+          }
+        }, 12000);
+        w.onmessage = function (e) {
+          gotMsg = true;
+          clearTimeout(timer);
+          engine = w;
+          engine.onmessage = function (ev) {
+            const line = typeof ev.data === "string" ? ev.data : (ev.data && ev.data.data) || "";
+            handleEngineMessage(line);
+          };
+          engine.onerror = function () {
+            setEngineStatus("Błąd silnika – spróbuj odświeżyć", "");
+          };
+          const line = typeof e.data === "string" ? e.data : (e.data && e.data.data) || "";
+          handleEngineMessage(line);
+        };
+        w.onerror = function () {
+          clearTimeout(timer);
+          try { w.terminate(); } catch (e) {}
+          tryNext(i + 1);
+        };
+      } catch (e) {
+        console.warn("Worker failed", url, e);
+        tryNext(i + 1);
+      }
     }
-    engine.onmessage = (e) => {
-      const line = typeof e.data === "string" ? e.data : e.data?.data || "";
-      handleEngineMessage(line);
-    };
-    engine.onerror = () => setEngineStatus("Błąd silnika – spróbuj odświeżyć", "");
-    engine.postMessage("uci");
+    tryNext(0);
   }
 
   function handleEngineMessage(line) {
