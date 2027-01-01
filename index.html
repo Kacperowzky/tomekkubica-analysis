@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analiza partii • tomekkubica</title>
+  <meta name="description" content="Profesjonalna analiza partii szachowych gracza tomekkubica z silnikiem Stockfish NNUE. Wygląd i funkcjonalność zbliżona do Chess.com." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <div class="logo">
+          <span class="logo-icon">♚</span>
+          <div>
+            <h1>tomekkubica</h1>
+            <p class="subtitle">Analiza partii • Stockfish NNUE</p>
+          </div>
+        </div>
+      </div>
+      <div class="header-right">
+        <a href="https://www.chess.com/member/tomekkubica" target="_blank" rel="noopener" class="profile-link">
+          Profil Chess.com ↗
+        </a>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- Left: Board + controls -->
+      <section class="board-section">
+        <div class="board-wrapper">
+          <div id="board"></div>
+          <div class="eval-bar-container">
+            <div class="eval-bar" id="evalBar">
+              <div class="eval-fill" id="evalFill"></div>
+              <span class="eval-text" id="evalText">0.0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-controls">
+          <button id="btnStart" title="Początek partii">⏮</button>
+          <button id="btnPrev" title="Poprzedni ruch">◀</button>
+          <button id="btnPlay" title="Odtwarzaj / Pauza">▶</button>
+          <button id="btnNext" title="Następny ruch">▶</button>
+          <button id="btnEnd" title="Koniec partii">⏭</button>
+          <button id="btnFlip" title="Odwróć szachownicę">↺</button>
+        </div>
+
+        <div class="engine-status">
+          <div class="status-dot" id="engineDot"></div>
+          <span id="engineStatus">Ładowanie Stockfish NNUE…</span>
+          <span class="depth-info" id="depthInfo"></span>
+        </div>
+      </section>
+
+      <!-- Right: Analysis panel -->
+      <section class="analysis-section">
+        <div class="tabs">
+          <button class="tab active" data-tab="pgn">PGN / Partia</button>
+          <button class="tab" data-tab="moves">Ruchy</button>
+          <button class="tab" data-tab="engine">Silnik</button>
+        </div>
+
+        <!-- Tab: PGN -->
+        <div class="tab-content active" id="tab-pgn">
+          <div class="pgn-actions">
+            <button id="btnLoadPgn" class="btn primary">Wczytaj PGN</button>
+            <button id="btnClear" class="btn">Wyczyść</button>
+            <button id="btnSample" class="btn">Przykładowa partia</button>
+          </div>
+          <textarea id="pgnInput" placeholder="Wklej tutaj PGN partii tomekkubica (z Chess.com: Game → Share → PGN)&#10;&#10;[Event &quot;...&quot;]&#10;[White &quot;tomekkubica&quot;]&#10;[Black &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>
+          <div class="game-info" id="gameInfo"></div>
+          <div class="hint">
+            <strong>Jak pobrać PGN z Chess.com:</strong><br>
+            1. Otwórz partię na chess.com<br>
+            2. Kliknij „Share” / „Udostępnij”<br>
+            3. Wybierz „PGN” i skopiuj<br>
+            4. Wklej powyżej i kliknij „Wczytaj PGN”
+          </div>
+        </div>
+
+        <!-- Tab: Moves -->
+        <div class="tab-content" id="tab-moves">
+          <div class="moves-list" id="movesList"></div>
+          <div class="accuracy-box" id="accuracyBox" style="display:none;">
+            <div class="acc-item">
+              <span class="acc-label">Białe</span>
+              <span class="acc-value" id="accWhite">—</span>
+            </div>
+            <div class="acc-item">
+              <span class="acc-label">Czarne</span>
+              <span class="acc-value" id="accBlack">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab: Engine -->
+        <div class="tab-content" id="tab-engine">
+          <div class="engine-panel">
+            <div class="engine-header">
+              <h3>Stockfish NNUE</h3>
+              <label class="depth-control">
+                Głębokość:
+                <select id="depthSelect">
+                  <option value="12">12 (szybko)</option>
+                  <option value="15" selected>15 (zalecane)</option>
+                  <option value="18">18 (głębiej)</option>
+                  <option value="20">20 (wolno)</option>
+                </select>
+              </label>
+            </div>
+            <button id="btnAnalyze" class="btn primary full">Analizuj pozycję</button>
+            <button id="btnAnalyzeGame" class="btn full">Analizuj całą partię</button>
+            <div class="best-lines" id="bestLines">
+              <p class="muted">Uruchom analizę, aby zobaczyć najlepsze warianty.</p>
+            </div>
+            <div class="move-class-legend">
+              <span class="cls best">Best</span>
+              <span class="cls excellent">Excellent</span>
+              <span class="cls good">Good</span>
+              <span class="cls inaccuracy">Inaccuracy</span>
+              <span class="cls mistake">Mistake</span>
+              <span class="cls blunder">Blunder</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Strona wyłącznie do analizy partii <strong>tomekkubica</strong> • Silnik działa lokalnie w przeglądarce (Stockfish NNUE WASM) • Gotowe na GitHub Pages</p>
+    </footer>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
